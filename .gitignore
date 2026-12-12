@@ -1,0 +1,23 @@
+.clasp.json
+Backup - */
+_para_apagar/
+*.py
+!scripts/*.py
+*.zip
+manifest.json
+credentials*.json
+token*.json
+
+# Arquivos de bloqueio do Office/Word (~$nome) criados ao abrir um .md no Word
+~$*
+
+# Pacote 17.0 - modelo PREENCHIDO dos itens dos inventarios (texto do BDI-II
+# e do BAI). O modelo VAZIO e versionado; o preenchido, nunca.
+itens_instrumentos_preenchido.xlsx
+docs/escalas/itens_instrumentos_preenchido.xlsx
+client_secret*.json
+
+# Pacote 18.8 - relatorio do gitleaks gerado no portao (nunca versionar)
+gitleaks-relatorio.json
+node_modules/
+

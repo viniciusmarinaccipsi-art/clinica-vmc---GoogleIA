@@ -1,0 +1,16 @@
+{
+  "name": "clinica-vmc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "COGNIATIVO — Sistema Clínico Digital VMC",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check \"Código.js\"",
+    "lint": "node --check server.js && node --check \"Código.js\"",
+    "test": "node --test server.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
