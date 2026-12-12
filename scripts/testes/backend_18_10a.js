@@ -118,8 +118,9 @@ global.Utilities.formatDate = (d, tz, fmt) => formatarReal(fmt === 'yyyy-MM-dd H
 const FONTE = fs.readFileSync(path.join(__dirname, '..', '..', 'Código.js'), 'utf8');
 eval(FONTE);
 /* Código da produção (@33, tag v18.2.1) para a prova de paridade da lista e do diff zero da trava de presença */
-const FONTE_BASE = require('child_process').execSync('git show v18.2.1:Código.js', { cwd: path.join(__dirname, '..', '..'), maxBuffer: 1 << 26 }).toString('utf8');
-const BASE = new Function(FONTE_BASE + '\nreturn { listarPacientesDoProfissional: listarPacientesDoProfissional };')();
+const _gitShowOpcional = ref => { try { return require('child_process').execSync('git show ' + ref + ':Código.js', { cwd: path.join(__dirname, '..', '..'), maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); } catch (e) { return null; } };
+const FONTE_BASE = _gitShowOpcional('v18.2.1');
+const BASE = FONTE_BASE ? new Function(FONTE_BASE + '\nreturn { listarPacientesDoProfissional: listarPacientesDoProfissional };')() : null;
 
 /* ---- mundo ---- */
 const sistema = new Workbook(SISTEMA_VMC_ID, 'Sistema_VMC'); WORKBOOKS[SISTEMA_VMC_ID] = sistema; sistema.abas = [];
@@ -216,9 +217,13 @@ tenta('L', () => {
   const nova = listarPacientesDoProfissional(sProf);
   const abertasPac = ABERTURAS.filter(id => id !== SISTEMA_VMC_ID && id !== ctrl.id);
   ok('L1 lista com indicadores em dia não abre nenhuma planilha de paciente', nova.ok && nova.pacientes.length === 2 && abertasPac.length === 0, ABERTURAS);
-  const base = BASE.listarPacientesDoProfissional(sProf);
   const semNovo = l => l.map(p => { const c = Object.assign({}, p); delete c.ind_total_escalas; delete c.aceite_em; /* 18.5: campo novo da lista */ delete c.lembretes; /* 19.2.1: lembretes de hoje e atrasados */ delete c.valor_sessao; /* 14.6: valor da sessão do cadastro */ delete c.email; /* 19.6: e-mail, para distinguir homônimos sem a sigla */ return c; });
-  ok('L2 mesmo conteúdo da lista da @33 (que abria cada planilha), campo a campo', JSON.stringify(semNovo(nova.pacientes)) === JSON.stringify(base.pacientes), { nova: semNovo(nova.pacientes), base: base.pacientes });
+  if (BASE) {
+    const base = BASE.listarPacientesDoProfissional(sProf);
+    ok('L2 mesmo conteúdo da lista da @33 (que abria cada planilha), campo a campo', JSON.stringify(semNovo(nova.pacientes)) === JSON.stringify(base.pacientes), { nova: semNovo(nova.pacientes), base: base.pacientes });
+  } else {
+    console.log('  aviso L2 pulada (tag v18.2.1 ausente no repositório)');
+  }
   ok('L3 a lista traz o nome da anamnese, o alerta e os dias desde o último registro', nova.pacientes[0].nome_completo === 'Nome Pelo Profissional' && nova.pacientes[0].ind_alertas.length === 1 && typeof nova.pacientes[0].ind_dias_desde_auto === 'number' && nova.pacientes[1].ind_alertas.length === 0 && nova.pacientes[1].nome_completo === 'Paciente Dois de Prova');
   // recálculo preguiçoso: paciente antigo (sem ind_atualizado_em) com dados na planilha
   const wb = planilhaDe(P2);
@@ -231,7 +236,11 @@ tenta('L', () => {
   _memoZerar_(); ABERTURAS.length = 0;
   const l3 = listarPacientesDoProfissional(sProf);
   ok('L5 na lista seguinte nenhuma planilha de paciente é aberta (recálculo uma vez só)', ABERTURAS.filter(id => id !== SISTEMA_VMC_ID && id !== ctrl.id).length === 0 && JSON.stringify(l3.pacientes) === JSON.stringify(l2.pacientes));
-  ok('L6 paridade com a @33 depois do recálculo preguiçoso', JSON.stringify(semNovo(l3.pacientes)) === JSON.stringify(BASE.listarPacientesDoProfissional(sProf).pacientes));
+  if (BASE) {
+    ok('L6 paridade com a @33 depois do recálculo preguiçoso', JSON.stringify(semNovo(l3.pacientes)) === JSON.stringify(BASE.listarPacientesDoProfissional(sProf).pacientes));
+  } else {
+    console.log('  aviso L6 pulada (tag v18.2.1 ausente no repositório)');
+  }
 });
 
 console.log('D. Identificador único do envio (id_envio)');
@@ -305,9 +314,13 @@ tenta('S', () => {
   const m = EMAILS[0] || {};
   ok('S2 convite do paciente sai assinado com o nome do profissional dono e o CRP dele', r.ok && r.enviado === true && /\nDra\. Nova de Prova\nPsicólogo — CRP 06\/999999$/.test(m.body || ''), (m.body || '').slice(-330));
   ok('S3 o HTML traz a mesma assinatura, como última linha do cartão (16.11: layout novo)', /<strong>Dra\. Nova de Prova<\/strong><br><span[^>]*>Psicólogo — CRP 06\/999999<\/span><\/p><\/td><\/tr>\n<\/table>/.test(m.htmlBody || ''));
-  const antigo = new Function(FONTE_BASE + '\nreturn montarEmail;')()('convite', 'Fulano', 'https://x/?ativar=abc');
   const novo = montarEmail('convite', 'Fulano', 'https://x/?ativar=abc', '', ['Vinícius Marinacci Cardim', 'Psicólogo — CRP 06/165128']);
-  ok('S4 (18.8.1) com o mesmo nome e CRP o e-mail é o da @33 sem as linhas de formação: o texto novo é o começo do antigo e termina na assinatura', antigo.texto.indexOf(novo.texto + '\n') === 0 && /CRP 06\/165128$/.test(novo.texto) && !/UNICAMP|PUC-RS|Mestrando|Especializa/.test(novo.texto + novo.html) && novo.assunto === antigo.assunto, novo.texto.slice(-200));
+  if (FONTE_BASE) {
+    const antigo = new Function(FONTE_BASE + '\nreturn montarEmail;')()('convite', 'Fulano', 'https://x/?ativar=abc');
+    ok('S4 (18.8.1) com o mesmo nome e CRP o e-mail é o da @33 sem as linhas de formação: o texto novo é o começo do antigo e termina na assinatura', antigo.texto.indexOf(novo.texto + '\n') === 0 && /CRP 06\/165128$/.test(novo.texto) && !/UNICAMP|PUC-RS|Mestrando|Especializa/.test(novo.texto + novo.html) && novo.assunto === antigo.assunto, novo.texto.slice(-200));
+  } else {
+    ok('S4 (18.8.1) assinatura termina no CRP e sem linhas de formação (tag v18.2.1 ausente)', /CRP 06\/165128$/.test(novo.texto) && !/UNICAMP|PUC-RS|Mestrando|Especializa/.test(novo.texto + novo.html), novo.texto.slice(-200));
+  }
   ok('S5 sem CRP a assinatura é só o nome; "CRP" repetido na célula não duplica', JSON.stringify(_assinaturaDe_('Fulana de Tal', '')) === '["Fulana de Tal"]' && _assinaturaDe_('F', 'CRP 06/1')[1] === 'Psicólogo — CRP 06/1');
   EMAILS.length = 0; _memoZerar_();
   const novoProf = cadastrarProfissional(sAdm, { sigla: 'ZP', nomeCompleto: 'Profissional Convidado', email: 'zp@exemplo.test', telefone: '', crp: '', dataInicio: '' });
@@ -418,8 +431,12 @@ tenta('R', () => {
 console.log('P. Trava de presença intocada e versão');
 tenta('P', () => {
   const corpo = (fonte, nome) => { const l = fonte.replace(/\r\n/g, '\n').split('\n'); const i = l.findIndex(x => x.indexOf('function ' + nome + '(') === 0); const f = l.findIndex((x, k) => k > i && x === '}'); return l.slice(i, f + 1).join('\n'); };
-  ['profMarcarEditandoAuto', 'profLimparEditandoAuto'].forEach(n => // 18.11: lerEditandoAuto virou leitura de uma ida so (saiu daqui)
-    ok('P ' + n + ': diff zero contra a @33', corpo(FONTE, n) === corpo(FONTE_BASE, n) && corpo(FONTE, n).length > 100));
+  if (FONTE_BASE) {
+    ['profMarcarEditandoAuto', 'profLimparEditandoAuto'].forEach(n => // 18.11: lerEditandoAuto virou leitura de uma ida so (saiu daqui)
+      ok('P ' + n + ': diff zero contra a @33', corpo(FONTE, n) === corpo(FONTE_BASE, n) && corpo(FONTE, n).length > 100));
+  } else {
+    console.log('  aviso P diff zero contra a @33 pulado (tag v18.2.1 ausente no repositório)');
+  }
   const p = post({ acao: 'ping' });
   ok('P ping devolve versao_pacote = VERSAO_PACOTE e não pega a trava', p.ok && p.versao_pacote === VERSAO_PACOTE);
 });

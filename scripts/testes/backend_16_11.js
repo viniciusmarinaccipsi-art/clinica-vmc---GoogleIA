@@ -30,10 +30,11 @@ const FONTE = fs.readFileSync(path.join(RAIZ, 'Código.js'), 'utf8');
 vm.runInContext(FONTE, ctx, { filename: 'Código.js' });
 const G = code => vm.runInContext(code, ctx);
 
-// montarEmail da v16.10 (antes deste pacote), isolado da fonte antiga
-const FONTE_ANT = execSync('git show v16.10:Código.js', { cwd: RAIZ, maxBuffer: 1 << 26 }).toString('utf8').replace(/\r\n/g, '\n');
-const iAnt = FONTE_ANT.indexOf('function montarEmail(');
-const montarAntigo = new Function(FONTE_ANT.match(/^var EMAIL_DESTAQUE = .*$/m)[0] + '\n' + FONTE_ANT.slice(iAnt, FONTE_ANT.indexOf('\n}\n', iAnt) + 3) + '\nreturn montarEmail;')();
+// montarEmail da v16.10 (antes deste pacote), isolado da fonte antiga (opcional se a tag não existir no repositório)
+let FONTE_ANT = null;
+try { FONTE_ANT = execSync('git show v16.10:Código.js', { cwd: RAIZ, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8').replace(/\r\n/g, '\n'); } catch (e) { FONTE_ANT = null; }
+const iAnt = FONTE_ANT ? FONTE_ANT.indexOf('function montarEmail(') : -1;
+const montarAntigo = FONTE_ANT && iAnt !== -1 ? new Function(FONTE_ANT.match(/^var EMAIL_DESTAQUE = .*$/m)[0] + '\n' + FONTE_ANT.slice(iAnt, FONTE_ANT.indexOf('\n}\n', iAnt) + 3) + '\nreturn montarEmail;')() : null;
 
 let total = 0, falhas = 0;
 const ok = (nome, cond, extra) => { total++; if (!cond) { falhas++; console.log('FALHA ' + nome + (extra !== undefined ? ' — ' + JSON.stringify(extra).slice(0, 400) : '')); } };
@@ -48,8 +49,12 @@ const casos = [
 const monta = a => ctx.montarEmail.apply(null, a);
 
 console.log('H. texto puro e assunto não mudam');
-ok('H1 texto puro idêntico ao da v16.10 nos 6 casos', casos.every(a => monta(a).texto === montarAntigo.apply(null, a).texto));
-ok('H2 assuntos idênticos', casos.every(a => monta(a).assunto === montarAntigo.apply(null, a).assunto));
+if (montarAntigo) {
+  ok('H1 texto puro idêntico ao da v16.10 nos 6 casos', casos.every(a => monta(a).texto === montarAntigo.apply(null, a).texto));
+  ok('H2 assuntos idênticos', casos.every(a => monta(a).assunto === montarAntigo.apply(null, a).assunto));
+} else {
+  console.log('  aviso H1/H2 puladas (tag v16.10 ausente no repositório)');
+}
 ok('H3 VERSAO_PACOTE = 21.4.2', G('VERSAO_PACOTE') === '21.4.2');
 
 console.log('T. textos no HTML, letra por letra');

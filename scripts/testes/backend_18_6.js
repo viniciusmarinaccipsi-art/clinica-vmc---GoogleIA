@@ -115,8 +115,9 @@ global.Utilities.formatDate = (d, tz, fmt) => formatarReal(fmt === 'yyyy-MM-dd H
 const FONTE = fs.readFileSync(path.join(__dirname, '..', '..', 'Código.js'), 'utf8');
 eval(FONTE);
 /* Código da produção (@33, tag v18.2.1) para a prova de paridade da lista e do diff zero da trava de presença */
-const FONTE_BASE = require('child_process').execSync('git show v18.2.1:Código.js', { cwd: path.join(__dirname, '..', '..'), maxBuffer: 1 << 26 }).toString('utf8');
-const BASE = new Function(FONTE_BASE + '\nreturn { listarPacientesDoProfissional: listarPacientesDoProfissional };')();
+const _gitShowOpcional = ref => { try { return require('child_process').execSync('git show ' + ref + ':Código.js', { cwd: path.join(__dirname, '..', '..'), maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); } catch (e) { return null; } };
+const FONTE_BASE = _gitShowOpcional('v18.2.1');
+const BASE = FONTE_BASE ? new Function(FONTE_BASE + '\nreturn { listarPacientesDoProfissional: listarPacientesDoProfissional };')() : null;
 
 /* ---- mundo ---- */
 const sistema = new Workbook(SISTEMA_VMC_ID, 'Sistema_VMC'); WORKBOOKS[SISTEMA_VMC_ID] = sistema; sistema.abas = [];
@@ -157,7 +158,8 @@ const registro = extra => Object.assign({ data_registro: '2026-10-02', hora_regi
 const escala = extra => Object.assign({ data_aplicacao: '2026-10-02', instrumento: 'PHQ-9', versao_instrumento: '1', item_01: 1, escore_total: 9, faixa: 'Leve', alerta_risco_flag: '', alerta_risco_item: '', alerta_risco_valor: '' }, extra || {});
 
 /* ================= Pacote 18.5 — provas ================= */
-const FONTE_TAG = require('child_process').execSync('git show v18.10:Código.js', { cwd: path.join(__dirname, '..', '..'), maxBuffer: 1 << 26 }).toString('utf8').replace(/\r\n/g, '\n');
+const _fonteTagBruta = _gitShowOpcional('v18.10');
+const FONTE_TAG = _fonteTagBruta ? _fonteTagBruta.replace(/\r\n/g, '\n') : null;
 const corpoDe = (src, nome) => { const i = src.indexOf('function ' + nome + '('); if (i < 0) return null; let d = 0; for (let k = src.indexOf('{', i); k < src.length; k++) { if (src[k] === '{') d++; if (src[k] === '}') { d--; if (!d) return src.slice(i, k + 1); } } return null; };
 const linhaToda = (aba, n) => aba.getRange(n, 1, 1, aba.getLastColumn()).getValues()[0].slice();
 const comoObj = (aba, n) => { const h = cab(aba), l = linhaToda(aba, n), o = {}; h.forEach((c, i) => { o[c] = l[i]; }); return o; };
